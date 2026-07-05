@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>แอดมิน - บันทึกเวลาเข้า-ออกงาน</title>
+<style>
+  :root{
+    --bg: #1B242E;
+    --panel: #232F3B;
+    --panel-2: #293845;
+    --ink: #E9EDF0;
+    --ink-dim: #93A3AF;
+    --line: #34434F;
+    --green: #4C9A6E;
+    --green-dark: #3B7A56;
+    --amber: #C68A3E;
+    --red: #B85555;
+    --blue: #4A7FB0;
+    --radius: 14px;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; background:var(--bg); color:var(--ink); font-family:"Noto Sans Thai","Sarabun",-apple-system,sans-serif; }
+  #app{ min-height:100vh; }
+
+  /* ---------- login ---------- */
+  .login-wrap{ display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; }
+  .login-box{ background:var(--panel); padding:32px 28px; border-radius:var(--radius); max-width:340px; width:100%; text-align:center; }
+  .login-box h2{ margin:0 0 20px; font-size:20px; }
+  .login-box input{ width:100%; padding:16px; font-size:20px; text-align:center; letter-spacing:6px; border-radius:12px; border:2px solid var(--line); background:var(--panel-2); color:var(--ink); outline:none; margin-bottom:14px; }
+  .login-box input:focus{ border-color:var(--blue); }
+  .login-box button{ width:100%; padding:14px; font-size:17px; font-weight:700; border:none; border-radius:12px; background:var(--blue); color:white; cursor:pointer; }
+  .login-error{ color:var(--red); font-size:14px; margin-top:10px; min-height:18px; }
+
+  /* ---------- layout ---------- */
+  header{ padding:18px 20px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+  header h1{ margin:0; font-size:19px; }
+  .logout-btn{ background:transparent; border:1px solid var(--line); color:var(--ink-dim); padding:8px 14px; border-radius:10px; font-size:13px; cursor:pointer; }
+
+  .tabs{ display:flex; gap:8px; padding:14px 20px 0; }
+  .tab-btn{ padding:10px 18px; border-radius:10px 10px 0 0; border:none; background:var(--panel); color:var(--ink-dim); font-size:15px; font-weight:600; cursor:pointer; }
+  .tab-btn.active{ background:var(--panel-2); color:var(--ink); }
+
+  main{ padding:0 20px 40px; max-width:1000px; margin:0 auto; }
+  .panel{ background:var(--panel-2); border-radius:0 12px 12px 12px; padding:20px; }
+
+  .toolbar{ display:flex; gap:14px; margin-bottom:16px; flex-wrap:wrap; align-items:flex-end; }
+  .toolbar .field{ margin:0; }
+  .toolbar .field label{ display:block; margin-bottom:4px; }
+  .toolbar input, .toolbar select{ padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--ink); font-size:14px; }
+  .toolbar input{ flex:1; min-width:160px; }
+  .btn{ padding:10px 18px; border-radius:10px; border:none; font-weight:700; cursor:pointer; font-size:14px; }
+  .btn-primary{ background:var(--green); color:white; }
+  .btn-danger{ background:var(--red); color:white; }
+  .btn-neutral{ background:var(--panel); color:var(--ink); border:1px solid var(--line); }
+
+  table{ width:100%; border-collapse:collapse; font-size:14px; }
+  th{ text-align:left; padding:10px 8px; color:var(--ink-dim); font-weight:600; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td{ padding:10px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  tr:hover td{ background: rgba(255,255,255,0.02); }
+  .status-pill{ padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; display:inline-block; }
+  .pill-in{ background: rgba(76,154,110,0.2); color:#7FC79A; }
+  .pill-break{ background: rgba(198,138,62,0.2); color:#E0A85F; }
+  .pill-out{ background: rgba(147,163,175,0.2); color:var(--ink-dim); }
+  .pill-inactive{ background: rgba(184,85,85,0.2); color:#D98080; }
+
+  .thumb{ width:44px; height:44px; border-radius:8px; object-fit:cover; cursor:pointer; background:var(--panel); }
+  .row-actions{ display:flex; gap:6px; }
+  .icon-btn{ padding:6px 10px; font-size:13px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer; }
+  .icon-btn.danger{ color:#D98080; border-color: rgba(184,85,85,0.4); }
+
+  .table-wrap{ overflow-x:auto; }
+
+  /* modal */
+  .modal-overlay{ position:fixed; inset:0; background:rgba(0,0,0,0.6); display:flex; align-items:center; justify-content:center; z-index:999; padding:16px; }
+  .modal{ background:var(--panel); border-radius:var(--radius); padding:24px; width:100%; max-width:420px; }
+  .modal h3{ margin:0 0 16px; }
+  .field{ margin-bottom:14px; }
+  .field label{ display:block; font-size:13px; color:var(--ink-dim); margin-bottom:6px; }
+  .field input, .field select{ width:100%; padding:12px; border-radius:10px; border:1px solid var(--line); background:var(--panel-2); color:var(--ink); font-size:15px; }
+  .modal-actions{ display:flex; gap:10px; margin-top:20px; }
+  .modal-actions .btn{ flex:1; }
+  .modal img{ width:100%; border-radius:12px; }
+  .modal-wide{ max-width:520px; }
+  .sched-editor{ display:flex; flex-direction:column; gap:8px; }
+  .sched-row{ display:flex; align-items:center; gap:8px; background:var(--panel-2); padding:8px 10px; border-radius:10px; }
+  .sched-day-label{ width:70px; font-size:14px; flex-shrink:0; }
+  .sched-off-toggle{ display:flex; align-items:center; gap:4px; font-size:12px; color:var(--ink-dim); flex-shrink:0; width:60px; }
+  .sched-row input[type="time"]{ padding:6px 8px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--ink); font-size:13px; width:100%; }
+  .sched-row input[type="time"]:disabled{ opacity:0.35; }
+  .sched-dash{ color:var(--ink-dim); flex-shrink:0; }
+
+  .empty-row td{ text-align:center; color:var(--ink-dim); padding:30px; }
+  .toast{ position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--panel-2); border:1px solid var(--line); padding:12px 18px; border-radius:12px; font-size:14px; z-index:1000; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+const SUPABASE_URL = "https://nnsgycsnopvynkpscnvb.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5uc2d5Y3Nub3B2eW5rcHNjbnZiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMyMzM1NzgsImV4cCI6MjA5ODgwOTU3OH0.jtecDSnDydZnoLXlV5LuTMl4jECwbL2ULE7tzRsh2KY";
+
+// รหัสผ่านแอดมิน (แก้ตรงนี้ได้ตามต้องการ) — เป็นการป้องกันเบื้องต้นเท่านั้น ไม่ใช่ระบบความปลอดภัยระดับสูง
+const ADMIN_PIN = "116688";
+
+const headers = {
+  "apikey": SUPABASE_ANON_KEY,
+  "Authorization": "Bearer " + SUPABASE_ANON_KEY,
+  "Content-Type": "application/json"
+};
+
+const app = document.getElementById('app');
+let employees = [];
+let logs = [];
+let currentTab = 'employees';
+
+/* ================= LOGIN ================= */
+function checkAuth(){
+  return sessionStorage.getItem('admin_authed') === 'yes';
+}
+
+function renderLogin(){
+  app.innerHTML = `
+    <div class="login-wrap">
+      <div class="login-box">
+        <h2>เข้าสู่ระบบแอดมิน</h2>
+        <input type="password" id="pinInput" inputmode="numeric" maxlength="10" placeholder="รหัสผ่าน">
+        <button id="loginBtn">เข้าสู่ระบบ</button>
+        <div class="login-error" id="loginError"></div>
+      </div>
+    </div>
+  `;
+  const input = document.getElementById('pinInput');
+  const login = () => {
+    if(input.value === ADMIN_PIN){
+      sessionStorage.setItem('admin_authed', 'yes');
+      renderApp();
+    }else{
+      document.getElementById('loginError').textContent = 'รหัสผ่านไม่ถูกต้อง';
+      input.value = '';
+      input.focus();
+    }
+  };
+  document.getElementById('loginBtn').addEventListener('click', login);
+  input.addEventListener('keydown', e => { if(e.key === 'Enter') login(); });
+  input.focus();
+}
+
+/* ================= APP SHELL ================= */
+function renderApp(){
+  app.innerHTML = `
+    <header>
+      <h1>แอดมิน — บันทึกเวลาเข้า-ออกงาน</h1>
+      <button class="logout-btn" id="logoutBtn">ออกจากระบบ</button>
+    </header>
+    <div class="tabs">
+      <button class="tab-btn ${currentTab==='employees'?'active':''}" data-tab="employees">จัดการพนักงาน</button>
+      <button class="tab-btn ${currentTab==='logs'?'active':''}" data-tab="logs">รายการตอกบัตร</button>
+      <button class="tab-btn ${currentTab==='report'?'active':''}" data-tab="report">รายงานสรุป</button>
+    </div>
+    <main><div class="panel" id="panelContent"></div></main>
+  `;
+  document.getElementById('logoutBtn').addEventListener('click', () => {
+    sessionStorage.removeItem('admin_authed');
+    renderLogin();
+  });
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => { currentTab = btn.dataset.tab; renderApp(); });
+  });
+  if(currentTab === 'employees') loadAndRenderEmployees();
+  else if(currentTab === 'logs') loadAndRenderLogs();
+  else loadAndRenderReport();
+}
+
+function showToast(msg){
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 3000);
+}
+
+/* ================= EMPLOYEES TAB ================= */
+async function loadAndRenderEmployees(filter=''){
+  const panel = document.getElementById('panelContent');
+  panel.innerHTML = `<div style="text-align:center;color:var(--ink-dim);padding:30px;">กำลังโหลด...</div>`;
+  try{
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/employees?select=*&order=name.asc`, { headers });
+    employees = await res.json();
+  }catch(e){
+    panel.innerHTML = `<div style="text-align:center;color:var(--red);padding:30px;">โหลดข้อมูลไม่สำเร็จ</div>`;
+    return;
+  }
+  renderEmployeesTable(filter);
+}
+
+function renderEmployeesTable(filter=''){
+  const panel = document.getElementById('panelContent');
+  const filtered = employees.filter(e => e.name.toLowerCase().includes(filter.toLowerCase()) || (e.employee_code||'').toLowerCase().includes(filter.toLowerCase()));
+  let rows = filtered.map(emp => `
+    <tr>
+      <td>${emp.name}</td>
+      <td>${emp.employee_code}</td>
+      <td>${emp.branch || '-'}</td>
+      <td style="font-size:12px;">${summarizeSchedule(emp)}</td>
+      <td>${emp.is_active ? '<span class="status-pill pill-in">ใช้งานอยู่</span>' : '<span class="status-pill pill-inactive">ปิดใช้งาน</span>'}</td>
+      <td>
+        <div class="row-actions">
+          <button class="icon-btn" data-edit="${emp.id}">แก้ไข</button>
+          <button class="icon-btn" data-toggle="${emp.id}">${emp.is_active ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}</button>
+          <button class="icon-btn danger" data-delete="${emp.id}">ลบ</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+  if(filtered.length === 0) rows = `<tr class="empty-row"><td colspan="6">ไม่พบพนักงาน</td></tr>`;
+
+  panel.innerHTML = `
+    <div class="toolbar">
+      <input type="text" id="empSearch" placeholder="ค้นหาชื่อหรือรหัสพนักงาน..." value="${filter}">
+      <button class="btn btn-primary" id="addEmpBtn">+ เพิ่มพนักงาน</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ชื่อ</th><th>รหัสพนักงาน</th><th>ตำแหน่ง</th><th>เวลาทำงานปกติ</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+  document.getElementById('empSearch').addEventListener('input', e => {
+    const val = e.target.value;
+    const cursorPos = e.target.selectionStart;
+    renderEmployeesTable(val);
+    const newInput = document.getElementById('empSearch');
+    newInput.focus();
+    newInput.setSelectionRange(cursorPos, cursorPos);
+  });
+  document.getElementById('addEmpBtn').addEventListener('click', () => openEmployeeModal(null));
+  panel.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openEmployeeModal(employees.find(x=>x.id===b.dataset.edit))));
+  panel.querySelectorAll('[data-toggle]').forEach(b => b.addEventListener('click', () => toggleActive(b.dataset.toggle)));
+  panel.querySelectorAll('[data-delete]').forEach(b => b.addEventListener('click', () => deleteEmployee(b.dataset.delete)));
+}
+
+const DAY_KEYS = ['mon','tue','wed','thu','fri','sat','sun'];
+const DAY_LABELS = { mon:'จันทร์', tue:'อังคาร', wed:'พุธ', thu:'พฤหัสบดี', fri:'ศุกร์', sat:'เสาร์', sun:'อาทิตย์' };
+const DEFAULT_WEEKLY_SCHEDULE = {
+  mon:{off:false,in:'09:00',out:'18:00'}, tue:{off:false,in:'09:00',out:'18:00'},
+  wed:{off:false,in:'09:00',out:'18:00'}, thu:{off:false,in:'09:00',out:'18:00'},
+  fri:{off:false,in:'09:00',out:'18:00'}, sat:{off:true,in:'09:00',out:'18:00'},
+  sun:{off:true,in:'09:00',out:'18:00'}
+};
+
+function getWeeklySchedule(emp){
+  if(emp && emp.weekly_schedule) return emp.weekly_schedule;
+  return JSON.parse(JSON.stringify(DEFAULT_WEEKLY_SCHEDULE));
+}
+
+const DAY_SHORT = { mon:'จ', tue:'อ', wed:'พ', thu:'พฤ', fri:'ศ', sat:'ส', sun:'อา' };
+
+function summarizeSchedule(emp){
+  const schedule = getWeeklySchedule(emp);
+  // จัดกลุ่มวันที่มีเวลาเดียวกันติดกัน
+  const groups = [];
+  let current = null;
+  for(const day of DAY_KEYS){
+    const d = schedule[day];
+    const sig = d.off ? 'off' : `${d.in}-${d.out}`;
+    if(current && current.sig === sig){
+      current.days.push(day);
+    }else{
+      current = { sig, days:[day] };
+      groups.push(current);
+    }
+  }
+  return groups.map(g => {
+    const dayLabel = g.days.length > 1 ? `${DAY_SHORT[g.days[0]]}-${DAY_SHORT[g.days[g.days.length-1]]}` : DAY_SHORT[g.days[0]];
+    if(g.sig === 'off') return `${dayLabel} หยุด`;
+    const [inT, outT] = g.sig.split('-');
+    return `${dayLabel} ${inT}-${outT}`;
+  }).join(', ');
+}
+
+function openEmployeeModal(emp){
+  const isEdit = !!emp;
+  const schedule = getWeeklySchedule(emp);
+  const scheduleRows = DAY_KEYS.map(day => {
+    const d = schedule[day] || { off:true, in:'09:00', out:'18:00' };
+    return `
+      <div class="sched-row" data-day="${day}">
+        <span class="sched-day-label">${DAY_LABELS[day]}</span>
+        <label class="sched-off-toggle">
+          <input type="checkbox" class="sched-off" ${d.off ? 'checked' : ''}> หยุด
+        </label>
+        <input type="time" class="sched-in" value="${d.in||'09:00'}" ${d.off ? 'disabled' : ''}>
+        <span class="sched-dash">–</span>
+        <input type="time" class="sched-out" value="${d.out||'18:00'}" ${d.off ? 'disabled' : ''}>
+      </div>
+    `;
+  }).join('');
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal modal-wide">
+      <h3>${isEdit ? 'แก้ไขพนักงาน' : 'เพิ่มพนักงานใหม่'}</h3>
+      <div class="field"><label>ชื่อ-นามสกุล</label><input id="fName" value="${emp?.name||''}"></div>
+      <div class="field"><label>รหัสพนักงาน</label><input id="fCode" value="${emp?.employee_code||''}"></div>
+      <div class="field"><label>ตำแหน่ง</label><input id="fBranch" value="${emp?.branch||''}"></div>
+      <div class="field">
+        <label>ตารางเวลาทำงานรายสัปดาห์</label>
+        <div class="sched-editor" id="schedEditor">${scheduleRows}</div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-neutral" id="cancelBtn">ยกเลิก</button>
+        <button class="btn btn-primary" id="saveBtn">บันทึก</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  document.getElementById('cancelBtn').addEventListener('click', () => overlay.remove());
+
+  // toggle disabled state ของช่องเวลาเมื่อกดติ๊ก "หยุด"
+  overlay.querySelectorAll('.sched-row').forEach(row => {
+    const offCheckbox = row.querySelector('.sched-off');
+    const inInput = row.querySelector('.sched-in');
+    const outInput = row.querySelector('.sched-out');
+    offCheckbox.addEventListener('change', () => {
+      inInput.disabled = offCheckbox.checked;
+      outInput.disabled = offCheckbox.checked;
+    });
+  });
+
+  document.getElementById('saveBtn').addEventListener('click', async () => {
+    const name = document.getElementById('fName').value.trim();
+    const code = document.getElementById('fCode').value.trim();
+    const branch = document.getElementById('fBranch').value.trim();
+
+    const weekly_schedule = {};
+    overlay.querySelectorAll('.sched-row').forEach(row => {
+      const day = row.dataset.day;
+      const off = row.querySelector('.sched-off').checked;
+      const inVal = row.querySelector('.sched-in').value || '09:00';
+      const outVal = row.querySelector('.sched-out').value || '18:00';
+      weekly_schedule[day] = { off, in: inVal, out: outVal };
+    });
+
+    if(!name || !code){ showToast('กรุณากรอกชื่อและรหัสพนักงาน'); return; }
+    try{
+      let res;
+      if(isEdit){
+        res = await fetch(`${SUPABASE_URL}/rest/v1/employees?id=eq.${emp.id}`, {
+          method:'PATCH', headers: { ...headers, 'Prefer':'return=representation' }, body: JSON.stringify({ name, employee_code: code, branch, weekly_schedule })
+        });
+      }else{
+        res = await fetch(`${SUPABASE_URL}/rest/v1/employees`, {
+          method:'POST', headers: { ...headers, 'Prefer':'return=representation' }, body: JSON.stringify({ name, employee_code: code, branch, weekly_schedule, is_active:true })
+        });
+      }
+      if(!res.ok){
+        const errText = await res.text();
+        console.error('Save employee failed:', res.status, errText);
+        showToast(`บันทึกไม่สำเร็จ (${res.status}) — อาจเป็นปัญหาสิทธิ์เข้าถึงฐานข้อมูล`);
+        return;
+      }
+      const resultData = await res.json();
+      if(!resultData || resultData.length === 0){
+        showToast('บันทึกไม่สำเร็จ — ไม่มีการเปลี่ยนแปลงข้อมูล (ตรวจสอบสิทธิ์ RLS ของตาราง employees)');
+        return;
+      }
+      overlay.remove();
+      showToast('บันทึกสำเร็จ');
+      loadAndRenderEmployees();
+    }catch(e){
+      console.error('Save employee error:', e);
+      showToast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง');
+    }
+  });
+}
+
+async function toggleActive(id){
+  const emp = employees.find(x => x.id === id);
+  try{
+    await fetch(`${SUPABASE_URL}/rest/v1/employees?id=eq.${id}`, {
+      method:'PATCH', headers, body: JSON.stringify({ is_active: !emp.is_active })
+    });
+    loadAndRenderEmployees();
+  }catch(e){ showToast('อัปเดตไม่สำเร็จ'); }
+}
+
+async function deleteEmployee(id){
+  if(!confirm('ยืนยันลบพนักงานคนนี้? แนะนำให้ใช้ "ปิดใช้งาน" แทนถ้ามีประวัติตอกบัตรอยู่แล้ว')) return;
+  try{
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/employees?id=eq.${id}`, { method:'DELETE', headers });
+    if(!res.ok) throw new Error();
+    showToast('ลบสำเร็จ');
+    loadAndRenderEmployees();
+  }catch(e){
+    showToast('ลบไม่สำเร็จ (อาจมีประวัติตอกบัตรผูกอยู่ ลองปิดใช้งานแทน)');
+  }
+}
+
+/* ================= LOGS TAB ================= */
+const TYPE_LABEL = { clock_in:'เข้างาน', break_out:'ออกงานชั่วคราว', break_in:'กลับเข้างาน', clock_out:'ออกงาน' };
+const TYPE_PILL = { clock_in:'pill-in', break_out:'pill-break', break_in:'pill-in', clock_out:'pill-out' };
+
+async function loadAndRenderLogs(){
+  const panel = document.getElementById('panelContent');
+  panel.innerHTML = `<div style="text-align:center;color:var(--ink-dim);padding:30px;">กำลังโหลด...</div>`;
+  try{
+    const [empRes, logRes] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/employees?select=id,name`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/time_logs?select=*&order=timestamp.desc&limit=300`, { headers })
+    ]);
+    employees = await empRes.json();
+    logs = await logRes.json();
+  }catch(e){
+    panel.innerHTML = `<div style="text-align:center;color:var(--red);padding:30px;">โหลดข้อมูลไม่สำเร็จ</div>`;
+    return;
+  }
+  renderLogsTable();
+}
+
+function empName(id){ return employees.find(e => e.id === id)?.name || '(ไม่พบชื่อ)'; }
+
+function renderLogsTable(nameFilter='', dateFilter=''){
+  const panel = document.getElementById('panelContent');
+  let filtered = logs.filter(l => {
+    const matchName = empName(l.employee_id).toLowerCase().includes(nameFilter.toLowerCase());
+    const matchDate = !dateFilter || l.timestamp.startsWith(dateFilter);
+    return matchName && matchDate;
+  });
+
+  let rows = filtered.map(log => {
+    const d = new Date(log.timestamp);
+    const dateStr = d.toLocaleDateString('th-TH', {day:'2-digit',month:'2-digit',year:'2-digit'});
+    const timeStr = d.toLocaleTimeString('th-TH', {hour:'2-digit',minute:'2-digit'});
+    return `
+      <tr>
+        <td>${log.photo_url ? `<img class="thumb" src="${log.photo_url}" data-view="${log.photo_url}">` : '-'}</td>
+        <td>${empName(log.employee_id)}</td>
+        <td><span class="status-pill ${TYPE_PILL[log.type]||''}">${TYPE_LABEL[log.type]||log.type}</span></td>
+        <td>${dateStr}</td>
+        <td>${timeStr}</td>
+        <td>${log.reason || '-'}</td>
+        <td><button class="icon-btn" data-editlog="${log.id}">แก้ไขเวลา</button></td>
+      </tr>
+    `;
+  }).join('');
+  if(filtered.length === 0) rows = `<tr class="empty-row"><td colspan="7">ไม่พบรายการ</td></tr>`;
+
+  panel.innerHTML = `
+    <div class="toolbar">
+      <input type="text" id="logNameSearch" placeholder="ค้นหาชื่อพนักงาน..." value="${nameFilter}">
+      <input type="date" id="logDateFilter" value="${dateFilter}">
+      <button class="btn btn-neutral" id="addManualBtn">+ เพิ่มเวลาย้อนหลัง</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>รูป</th><th>ชื่อ</th><th>ประเภท</th><th>วันที่</th><th>เวลา</th><th>หมายเหตุ</th><th>จัดการ</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+  document.getElementById('logNameSearch').addEventListener('input', e => {
+    const val = e.target.value;
+    const cursorPos = e.target.selectionStart;
+    renderLogsTable(val, dateFilter);
+    const newInput = document.getElementById('logNameSearch');
+    newInput.focus();
+    newInput.setSelectionRange(cursorPos, cursorPos);
+  });
+  document.getElementById('logDateFilter').addEventListener('input', e => renderLogsTable(nameFilter, e.target.value));
+  document.getElementById('addManualBtn').addEventListener('click', () => openLogModal(null));
+  panel.querySelectorAll('[data-view]').forEach(img => img.addEventListener('click', () => openPhotoModal(img.dataset.view)));
+  panel.querySelectorAll('[data-editlog]').forEach(b => b.addEventListener('click', () => openLogModal(logs.find(x=>x.id===b.dataset.editlog))));
+}
+
+function openPhotoModal(url){
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `<div class="modal"><img src="${url}"><div class="modal-actions"><button class="btn btn-neutral" id="closePhoto">ปิด</button></div></div>`;
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', e => { if(e.target === overlay) overlay.remove(); });
+  document.getElementById('closePhoto').addEventListener('click', () => overlay.remove());
+}
+
+function openLogModal(log){
+  const isEdit = !!log;
+  const empOptions = employees.map(e => `<option value="${e.id}" ${log?.employee_id===e.id?'selected':''}>${e.name}</option>`).join('');
+  const typeOptions = Object.entries(TYPE_LABEL).map(([val,label]) => `<option value="${val}" ${log?.type===val?'selected':''}>${label}</option>`).join('');
+  let dtLocal = '';
+  if(log){
+    const d = new Date(log.timestamp);
+    dtLocal = new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  }else{
+    const now = new Date();
+    dtLocal = new Date(now.getTime() - now.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  }
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal">
+      <h3>${isEdit ? 'แก้ไขเวลา' : 'เพิ่มเวลาย้อนหลัง'}</h3>
+      <div class="field"><label>พนักงาน</label><select id="fEmp">${empOptions}</select></div>
+      <div class="field"><label>ประเภท</label><select id="fType">${typeOptions}</select></div>
+      <div class="field"><label>วันที่และเวลา</label><input type="datetime-local" id="fTime" value="${dtLocal}"></div>
+      <div class="field"><label>หมายเหตุ (ถ้ามี)</label><input id="fReason" value="${log?.reason||''}"></div>
+      <div class="modal-actions">
+        <button class="btn btn-neutral" id="cancelLogBtn">ยกเลิก</button>
+        <button class="btn btn-primary" id="saveLogBtn">บันทึก</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  document.getElementById('cancelLogBtn').addEventListener('click', () => overlay.remove());
+  document.getElementById('saveLogBtn').addEventListener('click', async () => {
+    const employee_id = document.getElementById('fEmp').value;
+    const type = document.getElementById('fType').value;
+    const timeVal = document.getElementById('fTime').value;
+    const reason = document.getElementById('fReason').value.trim();
+    if(!employee_id || !timeVal){ showToast('กรุณากรอกข้อมูลให้ครบ'); return; }
+    const isoTime = new Date(timeVal).toISOString();
+    try{
+      let res;
+      if(isEdit){
+        res = await fetch(`${SUPABASE_URL}/rest/v1/time_logs?id=eq.${log.id}`, {
+          method:'PATCH', headers: { ...headers, 'Prefer':'return=representation' }, body: JSON.stringify({ employee_id, type, timestamp: isoTime, reason: reason||null })
+        });
+      }else{
+        res = await fetch(`${SUPABASE_URL}/rest/v1/time_logs`, {
+          method:'POST', headers: { ...headers, 'Prefer':'return=representation' }, body: JSON.stringify({ employee_id, type, timestamp: isoTime, reason: reason||null })
+        });
+      }
+      if(!res.ok){
+        const errText = await res.text();
+        console.error('Save log failed:', res.status, errText);
+        showToast(`บันทึกไม่สำเร็จ (${res.status}) — อาจเป็นปัญหาสิทธิ์เข้าถึงฐานข้อมูล`);
+        return;
+      }
+      const resultData = await res.json();
+      if(!resultData || resultData.length === 0){
+        showToast('บันทึกไม่สำเร็จ — ไม่มีการเปลี่ยนแปลงข้อมูล (ตรวจสอบสิทธิ์ RLS ของตาราง time_logs)');
+        return;
+      }
+      overlay.remove();
+      showToast('บันทึกสำเร็จ');
+      loadAndRenderLogs();
+    }catch(e){
+      console.error('Save log error:', e);
+      showToast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง');
+    }
+  });
+}
+
+/* ================= REPORT TAB ================= */
+let reportRange = { from:'', to:'' };
+
+function defaultMonthRange(){
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth(), 1);
+  const toStr = now.toISOString().slice(0,10);
+  const fromStr = first.toISOString().slice(0,10);
+  return { from: fromStr, to: toStr };
+}
+
+async function loadAndRenderReport(){
+  const panel = document.getElementById('panelContent');
+  panel.innerHTML = `<div style="text-align:center;color:var(--ink-dim);padding:30px;">กำลังโหลด...</div>`;
+  if(!reportRange.from) reportRange = defaultMonthRange();
+  try{
+    const [empRes, logRes] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/employees?select=id,name,employee_code,branch,weekly_schedule&order=name.asc`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/time_logs?select=*&order=timestamp.asc&limit=5000`, { headers })
+    ]);
+    employees = await empRes.json();
+    logs = await logRes.json();
+  }catch(e){
+    panel.innerHTML = `<div style="text-align:center;color:var(--red);padding:30px;">โหลดข้อมูลไม่สำเร็จ</div>`;
+    return;
+  }
+  renderReport();
+}
+
+// คำนวณชั่วโมงทำงานจริงต่อคนต่อวัน โดยอิงตารางเวลารายสัปดาห์ของแต่ละคน (ต่างกันได้ต่อวัน + มีวันหยุดได้)
+// กติกา: มาก่อนเวลา -> ปัดเป็นเวลาที่กำหนด (ไม่นับเป็นชั่วโมงพิเศษ)
+//        มาสาย -> นับจากเวลาจริง (ชั่วโมงทำงานหดตามจริง) + แจ้งว่าสายกี่นาที
+//        ออกก่อนเวลา -> นับจากเวลาจริง (ชั่วโมงทำงานหดตามจริง) + แจ้งว่าออกก่อนกี่นาที
+//        ออกหลังเวลา -> นับ OT ส่วนเกินแยกต่างหาก
+//        วันหยุดของคนนั้น -> ไม่มีเวลากำหนดเทียบ ถ้ามาทำงานจะนับชั่วโมงทำงานตามจริงทั้งหมดเป็น OT
+function parseScheduleToDate(dateStr, timeStr){
+  if(!timeStr) return null;
+  const [h,m] = timeStr.split(':').map(Number);
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setHours(h, m, 0, 0);
+  return d;
+}
+
+const JS_DAY_TO_KEY = ['sun','mon','tue','wed','thu','fri','sat']; // Date.getDay(): 0=อาทิตย์
+
+function getDaySchedule(emp, dateStr){
+  const schedule = getWeeklySchedule(emp);
+  const jsDay = new Date(dateStr + 'T00:00:00').getDay();
+  const dayKey = JS_DAY_TO_KEY[jsDay];
+  return schedule[dayKey] || { off:true, in:'09:00', out:'18:00' };
+}
+
+function computeSummary(fromDate, toDate){
+  const from = new Date(fromDate + 'T00:00:00');
+  const to = new Date(toDate + 'T23:59:59');
+
+  // group logs by employee_id + วันที่ (ตามเวลาท้องถิ่น)
+  const byEmpDay = {}; // key: empId|dateStr -> [{type,timestamp}]
+  for(const log of logs){
+    const t = new Date(log.timestamp);
+    if(t < from || t > to) continue;
+    const dateStr = t.toLocaleDateString('sv-SE'); // YYYY-MM-DD ตามเวลาท้องถิ่น
+    const key = log.employee_id + '|' + dateStr;
+    if(!byEmpDay[key]) byEmpDay[key] = [];
+    byEmpDay[key].push({ type: log.type, time: t });
+  }
+
+  const rows = [];
+  for(const key in byEmpDay){
+    const [empId, dateStr] = key.split('|');
+    const emp = employees.find(e => e.id === empId);
+    const events = byEmpDay[key].sort((a,b) => a.time - b.time);
+
+    let rawIn = null, rawOut = null;
+    let breakStart = null, breakMs = 0;
+    let incomplete = false;
+
+    for(const ev of events){
+      if(ev.type === 'clock_in' && !rawIn) rawIn = ev.time;
+      else if(ev.type === 'break_out') breakStart = ev.time;
+      else if(ev.type === 'break_in' && breakStart){ breakMs += (ev.time - breakStart); breakStart = null; }
+      else if(ev.type === 'clock_out') rawOut = ev.time;
+    }
+    if(breakStart) incomplete = true;
+    if(rawIn && !rawOut) incomplete = true;
+
+    const daySchedule = getDaySchedule(emp, dateStr);
+    const isOffDay = daySchedule.off;
+    const schedIn = isOffDay ? null : parseScheduleToDate(dateStr, daySchedule.in);
+    const schedOut = isOffDay ? null : parseScheduleToDate(dateStr, daySchedule.out);
+
+    // เวลาเข้างานที่ใช้คำนวณจริง: มาก่อนกำหนด -> ปัดเป็นเวลากำหนด, มาสาย -> ใช้เวลาจริง
+    let effectiveIn = rawIn;
+    let lateMin = 0;
+    if(rawIn && schedIn){
+      if(rawIn <= schedIn){
+        effectiveIn = schedIn;
+      }else{
+        effectiveIn = rawIn;
+        lateMin = Math.round((rawIn - schedIn) / 60000);
+      }
+    }
+
+    // เวลาออกงาน: ออกก่อนกำหนด -> นับตามจริง (หด) + แจ้งขาดกี่นาที, ออกหลัง -> แจ้ง OT กี่นาที
+    let earlyMin = 0, otMin = 0;
+    if(rawOut && schedOut){
+      if(rawOut < schedOut){
+        earlyMin = Math.round((schedOut - rawOut) / 60000);
+      }else if(rawOut > schedOut){
+        otMin = Math.round((rawOut - schedOut) / 60000);
+      }
+    }
+
+    let totalMs = 0;
+    if(effectiveIn && rawOut){
+      totalMs = (rawOut - effectiveIn) - breakMs;
+    }
+
+    // ถ้าเป็นวันหยุดของคนนั้นแต่มาทำงาน ให้นับชั่วโมงที่ทำทั้งหมดเป็น OT (ไม่มีเวลากำหนดให้เทียบ)
+    let offDayWork = false;
+    if(isOffDay && rawIn && rawOut){
+      offDayWork = true;
+      otMin = Math.round(totalMs / 60000);
+    }
+
+    rows.push({
+      empId, dateStr,
+      rawIn, rawOut, effectiveIn,
+      breakMs, totalMs,
+      lateMin, earlyMin, otMin,
+      incomplete, isOffDay, offDayWork
+    });
+  }
+  rows.sort((a,b) => a.dateStr.localeCompare(b.dateStr) || empName(a.empId).localeCompare(empName(b.empId)));
+  return rows;
+}
+
+function msToHM(ms){
+  if(ms <= 0) return '0 ชม. 0 นาที';
+  const totalMin = Math.round(ms / 60000);
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return `${h} ชม. ${m} นาที`;
+}
+
+function renderReport(){
+  const panel = document.getElementById('panelContent');
+  const rows = computeSummary(reportRange.from, reportRange.to);
+
+  // สรุปรวมต่อคนในช่วงที่เลือก
+  const totals = {};
+  for(const r of rows){
+    if(!totals[r.empId]) totals[r.empId] = { totalMs:0, days:0, incompleteDays:0, lateMin:0, earlyMin:0, otMin:0, lateDays:0, earlyDays:0 };
+    const t = totals[r.empId];
+    t.totalMs += r.totalMs;
+    t.days += 1;
+    if(r.incomplete) t.incompleteDays += 1;
+    if(r.lateMin > 0){ t.lateMin += r.lateMin; t.lateDays += 1; }
+    if(r.earlyMin > 0){ t.earlyMin += r.earlyMin; t.earlyDays += 1; }
+    t.otMin += r.otMin;
+  }
+
+  const summaryRows = Object.keys(totals).map(empId => {
+    const t = totals[empId];
+    return `
+    <tr>
+      <td>${empName(empId)}</td>
+      <td>${t.days}</td>
+      <td>${msToHM(t.totalMs)}</td>
+      <td>${t.lateDays > 0 ? `<span class="status-pill pill-break">สาย ${t.lateDays} วัน (${t.lateMin} นาที)</span>` : '-'}</td>
+      <td>${t.earlyDays > 0 ? `<span class="status-pill pill-break">ออกก่อน ${t.earlyDays} วัน (${t.earlyMin} นาที)</span>` : '-'}</td>
+      <td>${t.otMin > 0 ? `<span class="status-pill pill-in">OT ${t.otMin} นาที</span>` : '-'}</td>
+      <td>${t.incompleteDays > 0 ? `<span class="status-pill pill-break">${t.incompleteDays} วันไม่สมบูรณ์</span>` : '<span class="status-pill pill-in">ครบถ้วน</span>'}</td>
+    </tr>
+  `;
+  }).join('') || `<tr class="empty-row"><td colspan="7">ไม่พบข้อมูลในช่วงที่เลือก</td></tr>`;
+
+  const detailRows = rows.map(r => {
+    const rawInStr = r.rawIn ? r.rawIn.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}) : '-';
+    const effInStr = r.effectiveIn ? r.effectiveIn.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}) : '-';
+    const rawOutStr = r.rawOut ? r.rawOut.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}) : '-';
+    let outNote = '-';
+    if(r.offDayWork) outNote = `<span class="status-pill pill-in">ทำงานวันหยุด — OT ${r.otMin} นาที</span>`;
+    else if(r.earlyMin > 0) outNote = `<span class="status-pill pill-break">ออกก่อน ${r.earlyMin} นาที</span>`;
+    else if(r.otMin > 0) outNote = `<span class="status-pill pill-in">OT ${r.otMin} นาที</span>`;
+    let statusNote = r.incomplete ? '<span class="status-pill pill-break">ไม่สมบูรณ์</span>' : '<span class="status-pill pill-in">ครบ</span>';
+    if(r.isOffDay && !r.incomplete) statusNote += ' <span class="status-pill pill-break">วันหยุด</span>';
+    return `
+    <tr>
+      <td>${empName(r.empId)}</td>
+      <td>${new Date(r.dateStr).toLocaleDateString('th-TH', {day:'2-digit',month:'2-digit',year:'2-digit'})}</td>
+      <td>${rawInStr}${r.lateMin > 0 ? ` <span class="status-pill pill-break">สาย ${r.lateMin} นาที</span>` : ''}</td>
+      <td>${effInStr}</td>
+      <td>${rawOutStr}</td>
+      <td>${outNote}</td>
+      <td>${r.breakMs > 0 ? msToHM(r.breakMs) : '-'}</td>
+      <td>${msToHM(r.totalMs)}</td>
+      <td>${statusNote}</td>
+    </tr>
+  `;
+  }).join('') || `<tr class="empty-row"><td colspan="9">ไม่พบข้อมูลในช่วงที่เลือก</td></tr>`;
+
+  panel.innerHTML = `
+    <div class="toolbar">
+      <div class="field" style="margin:0;">
+        <label style="color:var(--ink-dim);font-size:13px;">จากวันที่</label>
+        <input type="date" id="fromDate" value="${reportRange.from}">
+      </div>
+      <div class="field" style="margin:0;">
+        <label style="color:var(--ink-dim);font-size:13px;">ถึงวันที่</label>
+        <input type="date" id="toDate" value="${reportRange.to}">
+      </div>
+      <button class="btn btn-neutral" id="exportCsvBtn">ดาวน์โหลด CSV</button>
+    </div>
+
+    <h3 style="margin:20px 0 10px;font-size:16px;">สรุปรวมรายคน</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ชื่อ</th><th>จำนวนวันทำงาน</th><th>ชั่วโมงทำงานรวม</th><th>มาสาย</th><th>ออกก่อนเวลา</th><th>OT รวม</th><th>สถานะข้อมูล</th></tr></thead>
+        <tbody>${summaryRows}</tbody>
+      </table>
+    </div>
+
+    <h3 style="margin:28px 0 10px;font-size:16px;">รายละเอียดรายวัน</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ชื่อ</th><th>วันที่</th><th>เวลาตอกเข้างาน (จริง)</th><th>เวลาเข้างาน (ใช้คำนวณ)</th><th>เวลาตอกออกงาน (จริง)</th><th>หมายเหตุออกงาน</th><th>เวลาออกธุระ</th><th>ชั่วโมงทำงาน</th><th>สถานะ</th></tr></thead>
+        <tbody>${detailRows}</tbody>
+      </table>
+    </div>
+    <p style="color:var(--ink-dim);font-size:13px;margin-top:16px;">
+      เวลาเข้างานที่ใช้คำนวณ: มาก่อนเวลาที่กำหนดจะปัดเป็นเวลาที่กำหนดพอดี มาสายจะนับจากเวลาจริง<br>
+      เวลาออกงาน: ออกก่อนเวลาที่กำหนดนับชั่วโมงทำงานตามจริงและแจ้งจำนวนนาทีที่ขาด ออกหลังเวลาที่กำหนดจะแจ้งเป็น OT แยกต่างหาก<br>
+      "ไม่สมบูรณ์" หมายถึงวันที่มีการเข้างานแต่ยังไม่ได้ตอกออกงาน หรือออกธุระแล้วยังไม่ได้กลับเข้างาน — ควรตรวจสอบและแก้ไขในแท็บ "รายการตอกบัตร"
+    </p>
+  `;
+
+  document.getElementById('fromDate').addEventListener('change', e => { reportRange.from = e.target.value; renderReport(); });
+  document.getElementById('toDate').addEventListener('change', e => { reportRange.to = e.target.value; renderReport(); });
+  document.getElementById('exportCsvBtn').addEventListener('click', () => exportCsv(rows));
+}
+
+function exportCsv(rows){
+  let csv = '\uFEFF'; // BOM สำหรับให้ Excel อ่านภาษาไทยถูกต้อง
+  csv += 'ชื่อ,รหัสพนักงาน,วันที่,วันหยุดของคนนี้,เวลาตอกเข้างาน (จริง),เวลาเข้างาน (ใช้คำนวณ),เวลาตอกออกงาน (จริง),สายกี่นาที,ออกก่อนกี่นาที,OT กี่นาที,เวลาออกธุระ (นาที),ชั่วโมงทำงาน (ชม.),สถานะ\n';
+  for(const r of rows){
+    const emp = employees.find(e => e.id === r.empId);
+    const name = emp?.name || '';
+    const code = emp?.employee_code || '';
+    const dateStr = new Date(r.dateStr).toLocaleDateString('th-TH', {day:'2-digit',month:'2-digit',year:'numeric'});
+    const rawInStr = r.rawIn ? r.rawIn.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}) : '';
+    const effInStr = r.effectiveIn ? r.effectiveIn.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}) : '';
+    const rawOutStr = r.rawOut ? r.rawOut.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}) : '';
+    const breakMin = Math.round(r.breakMs / 60000);
+    const totalHours = (r.totalMs / 3600000).toFixed(2);
+    const status = r.incomplete ? 'ไม่สมบูรณ์' : 'ครบ';
+    const isOffDayStr = r.isOffDay ? 'ใช่' : 'ไม่ใช่';
+    csv += `"${name}","${code}","${dateStr}","${isOffDayStr}","${rawInStr}","${effInStr}","${rawOutStr}",${r.lateMin},${r.earlyMin},${r.otMin},${breakMin},${totalHours},"${status}"\n`;
+  }
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `รายงานเวลาทำงาน_${reportRange.from}_ถึง_${reportRange.to}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ================= START ================= */
+if(checkAuth()) renderApp();
+else renderLogin();
+</script>
+</body>
+</html>
